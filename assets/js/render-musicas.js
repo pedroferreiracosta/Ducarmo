@@ -1,8 +1,12 @@
-/* Renderiza a grade de Músicas: busca automática no YouTube
-   (se configurada em youtube-config.js) + lista manual de musicas-data.js */
+/* Renderiza a página de Músicas em um destes modos:
+   1) "Pastas automáticas" — YOUTUBE_CONFIG.channelId preenchido: cada
+      playlist do canal com "música" no nome vira uma seção/pasta própria.
+   2) "Playlist única" — YOUTUBE_CONFIG.musicasPlaylistId preenchido: uma
+      grade só, sem seções (modo simples, sem channelId).
+   3) Lista manual (musicas-data.js) e/ou estado vazio. */
 (function () {
   "use strict";
-  const grid = document.getElementById("musicaGrid");
+  const container = document.getElementById("musicaGrid");
   const emptyState = document.getElementById("musicaEmpty");
   const channelBanner = document.getElementById("channelBanner");
   const loadingState = document.getElementById("musicaLoading");
@@ -21,77 +25,119 @@
     }
   }
 
-  if (!grid) return;
+  if (!container) return;
 
   init();
 
   async function init() {
     const manual = (typeof MUSICAS !== "undefined" ? MUSICAS : []).map((m) => ({ ...m, source: "manual" }));
-    const playlistId = typeof YOUTUBE_CONFIG !== "undefined" ? YOUTUBE_CONFIG.musicasPlaylistId : "";
-    const autoConfigured = typeof YOUTUBE_CONFIG !== "undefined" && YOUTUBE_CONFIG.apiKey && playlistId;
+    const cfg = typeof YOUTUBE_CONFIG !== "undefined" ? YOUTUBE_CONFIG : {};
+    const modoPastas = !!(cfg.apiKey && cfg.channelId);
+    const modoSimples = !modoPastas && !!(cfg.apiKey && cfg.musicasPlaylistId);
 
-    if (autoConfigured && loadingState) loadingState.hidden = false;
+    if ((modoPastas || modoSimples) && loadingState) loadingState.hidden = false;
 
-    const automaticas = autoConfigured ? await fetchYoutubePlaylistItems(playlistId) : [];
-    const lista = [...manual, ...automaticas.map((v) => ({ ...v, source: "youtube" }))];
+    let secoes = [];
+    if (modoPastas) {
+      const playlists = await fetchYoutubeChannelPlaylists(cfg.channelId);
+      const playlistsDeMusica = playlists.filter((p) => playlistEhDeMusica(p.titulo));
+      const resultados = await Promise.all(
+        playlistsDeMusica.map(async (p) => ({
+          titulo: p.titulo,
+          itens: (await fetchYoutubePlaylistItems(p.id)).map((v) => ({ ...v, source: "youtube" }))
+        }))
+      );
+      secoes = resultados.filter((s) => s.itens.length > 0);
+    } else if (modoSimples) {
+      const itens = (await fetchYoutubePlaylistItems(cfg.musicasPlaylistId)).map((v) => ({ ...v, source: "youtube" }));
+      if (itens.length) secoes.push({ titulo: "", itens });
+    }
 
     if (loadingState) loadingState.hidden = true;
 
-    if (!lista.length) {
+    const temManual = manual.length > 0;
+    const temSecoes = secoes.length > 0;
+
+    if (!temManual && !temSecoes) {
       if (emptyState) emptyState.hidden = false;
-      grid.hidden = true;
+      container.hidden = true;
       return;
     }
 
     emptyState && (emptyState.hidden = true);
-    grid.hidden = false;
-    render(lista);
+    container.hidden = false;
+    render(manual, secoes);
   }
 
-  function render(lista) {
-    grid.innerHTML = "";
+  function render(manual, secoes) {
+    container.innerHTML = "";
     const frag = document.createDocumentFragment();
-    lista.forEach((musica) => {
-      const card = document.createElement("article");
-      card.className = "musica-card";
 
-      if (musica.source === "youtube") {
-        const temLetra = musica.letra && musica.letra.length > 0;
-        card.innerHTML = `
-          <div class="aula-thumb" style="border-radius:14px; margin-bottom:20px;" data-youtube-id="${musica.youtubeId}" role="button" tabindex="0" aria-label="Ouvir: ${escapeHtml(musica.titulo)}">
-            <img src="https://img.youtube.com/vi/${musica.youtubeId}/hqdefault.jpg" alt="${escapeHtml(musica.titulo)}" loading="lazy">
-            <span class="aula-play"><span class="aula-play-btn">${playIcon()}</span></span>
-          </div>
-          <h3>${escapeHtml(musica.titulo || "")}</h3>
-          ${musica.data ? `<p class="musica-sub">${escapeHtml(musica.data)}</p>` : ""}
-          ${temLetra ? `
-            <button class="musica-link" type="button" data-lyrics-toggle aria-expanded="false">
-              <span data-lyrics-label>Ver letra</span>
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            </button>
-            <div class="musica-lyrics" hidden>${escapeHtml(musica.letra)}</div>
-          ` : ""}
-        `;
-      } else {
-        let player = "";
-        if (musica.arquivo) {
-          player = `<audio controls preload="none" src="assets/audio/${encodeURIComponent(musica.arquivo)}"></audio>`;
-        } else if (musica.embedUrl) {
-          player = `<div class="musica-embed"><iframe src="${musica.embedUrl}" height="152" loading="lazy" allow="autoplay; encrypted-media" title="${escapeHtml(musica.titulo || "")}"></iframe></div>`;
-        }
-        card.innerHTML = `
-          <div class="musica-icon">${noteIcon()}</div>
-          <h3>${escapeHtml(musica.titulo || "")}</h3>
-          ${musica.descricao ? `<p class="musica-sub">${escapeHtml(musica.descricao)}</p>` : ""}
-          ${player}
-        `;
-      }
-      frag.appendChild(card);
-    });
-    grid.appendChild(frag);
+    if (manual.length) {
+      frag.appendChild(buildSecao(secoes.length ? "Adicionadas manualmente" : "", manual));
+    }
+    secoes.forEach((s) => frag.appendChild(buildSecao(s.titulo, s.itens)));
+
+    container.appendChild(frag);
   }
 
-  grid.addEventListener("click", (e) => {
+  function buildSecao(titulo, itens) {
+    const wrap = document.createElement("div");
+    wrap.className = "pasta-section";
+    if (titulo) {
+      wrap.innerHTML = `
+        <div class="pasta-heading">
+          <h3>${escapeHtml(titulo)}</h3>
+          <span class="pasta-count">${itens.length} ${itens.length === 1 ? "música" : "músicas"}</span>
+        </div>
+      `;
+    }
+    const grid = document.createElement("div");
+    grid.className = "musica-grid";
+    itens.forEach((musica) => grid.appendChild(buildCard(musica)));
+    wrap.appendChild(grid);
+    return wrap;
+  }
+
+  function buildCard(musica) {
+    const card = document.createElement("article");
+    card.className = "musica-card";
+
+    if (musica.source === "youtube") {
+      const temLetra = musica.letra && musica.letra.length > 0;
+      card.innerHTML = `
+        <div class="aula-thumb" style="border-radius:14px; margin-bottom:20px;" data-youtube-id="${musica.youtubeId}" role="button" tabindex="0" aria-label="Ouvir: ${escapeHtml(musica.titulo)}">
+          <img src="https://img.youtube.com/vi/${musica.youtubeId}/hqdefault.jpg" alt="${escapeHtml(musica.titulo)}" loading="lazy">
+          <span class="aula-play"><span class="aula-play-btn">${playIcon()}</span></span>
+        </div>
+        <h3>${escapeHtml(musica.titulo || "")}</h3>
+        ${musica.data ? `<p class="musica-sub">${escapeHtml(musica.data)}</p>` : ""}
+        ${temLetra ? `
+          <button class="musica-link" type="button" data-lyrics-toggle aria-expanded="false">
+            <span data-lyrics-label>Ver letra</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="musica-lyrics" hidden>${escapeHtml(musica.letra)}</div>
+        ` : ""}
+      `;
+    } else {
+      let player = "";
+      if (musica.arquivo) {
+        player = `<audio controls preload="none" src="assets/audio/${encodeURIComponent(musica.arquivo)}"></audio>`;
+      } else if (musica.embedUrl) {
+        player = `<div class="musica-embed"><iframe src="${musica.embedUrl}" height="152" loading="lazy" allow="autoplay; encrypted-media" title="${escapeHtml(musica.titulo || "")}"></iframe></div>`;
+      }
+      card.innerHTML = `
+        <div class="musica-icon">${noteIcon()}</div>
+        <h3>${escapeHtml(musica.titulo || "")}</h3>
+        ${musica.descricao ? `<p class="musica-sub">${escapeHtml(musica.descricao)}</p>` : ""}
+        ${player}
+      `;
+    }
+    return card;
+  }
+
+  container.addEventListener("click", (e) => {
     const lyricsBtn = e.target.closest("[data-lyrics-toggle]");
     if (lyricsBtn) {
       toggleLyrics(lyricsBtn);
@@ -99,6 +145,13 @@
     }
     const thumb = e.target.closest(".aula-thumb[data-youtube-id]");
     if (!thumb) return;
+    loadVideo(thumb);
+  });
+  container.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const thumb = e.target.closest(".aula-thumb[data-youtube-id]");
+    if (!thumb) return;
+    e.preventDefault();
     loadVideo(thumb);
   });
 
@@ -111,13 +164,6 @@
     btn.setAttribute("aria-expanded", String(showing));
     if (label) label.textContent = showing ? "Ocultar letra" : "Ver letra";
   }
-  grid.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    const thumb = e.target.closest(".aula-thumb[data-youtube-id]");
-    if (!thumb) return;
-    e.preventDefault();
-    loadVideo(thumb);
-  });
 
   function loadVideo(thumb) {
     const id = thumb.getAttribute("data-youtube-id");

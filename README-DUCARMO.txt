@@ -47,9 +47,9 @@ sem precisar mexer em programação. Passo a passo:
 --------------------------------------------------------------------
 3) COMO ATUALIZAR O SITE DEPOIS DE JÁ PUBLICADO
 --------------------------------------------------------------------
-Sempre que você editar algum arquivo desta pasta (adicionar uma aula,
-uma música, trocar uma foto...), para essas mudanças aparecerem no
-site publicado, basta:
+Se você publicou pelo Netlify (passo 2 acima), sempre que editar algum
+arquivo desta pasta (adicionar uma aula, uma música, trocar uma
+foto...), para essas mudanças aparecerem no site publicado, basta:
 
   1. Voltar em https://app.netlify.com
   2. Abrir o site que você já criou
@@ -59,19 +59,35 @@ site publicado, basta:
 
   Isso substitui a versão antiga pela nova, mantendo o mesmo link.
 
+  SE O SITE FOI PUBLICADO PELA VERCEL (via GitHub): o código está em
+  github.com/pedroferreiracosta/Ducarmo. Nesse caso não precisa
+  arrastar pasta nenhuma — basta salvar o arquivo editado e rodar
+  "git add ." depois "git commit -m 'mensagem'" e "git push" dentro da
+  pasta "site". A Vercel publica sozinha, em menos de um minuto, toda
+  vez que chega uma mudança nova no GitHub.
+
 
 --------------------------------------------------------------------
-4) BUSCA AUTOMÁTICA NO YOUTUBE (o site se atualiza sozinho)
+4) BUSCA AUTOMÁTICA NO YOUTUBE — "PASTAS" (o site se atualiza sozinho)
 --------------------------------------------------------------------
 Esse é o modo recomendado: depois de configurar isso UMA VEZ, a Du
-Carmo nunca mais precisa de você. Ela sobe o vídeo no YouTube, e ele
-aparece no site sozinho, na próxima vez que alguém visitar a página.
+Carmo nunca mais precisa de você — nem pra adicionar conteúdo, nem
+pra criar categorias novas. Cada PLAYLIST que ela criar no canal dela
+vira uma "pasta"/seção própria no site sozinha:
 
-  O QUE VOCÊ VAI PRECISAR CRIAR (tudo gratuito):
+  - Ela cria uma playlist chamada, por exemplo, "Aquecimento Vocal"
+    no YouTube Studio.
+  - Sobe os vídeos e adiciona nessa playlist.
+  - Uma seção "Aquecimento Vocal" aparece sozinha na página Aulas
+    Gravadas, sem você tocar em nada.
+  - Se o nome da playlist tiver a palavra "música" (ex: "Minhas
+    Músicas"), ela aparece do mesmo jeito, só que na página Músicas.
+  - Quer uma pasta nova? Ela só cria outra playlist. Pronto.
+
+  O QUE VOCÊ VAI PRECISAR CRIAR (tudo gratuito, feito uma vez só):
     a) Um canal do YouTube para a Du Carmo (se ela ainda não tiver).
-    b) Duas playlists nesse canal: uma chamada "Aulas Gravadas" e
-       outra chamada "Músicas".
-    c) Uma chave de API gratuita do Google (explicado abaixo).
+    b) Uma chave de API gratuita do Google (explicado abaixo).
+    c) O ID desse canal (explicado abaixo).
 
   IMPORTANTE: você NÃO precisa criar uma conta Google nova nem usar
   um número de telefone novo. A chave de API pode ser criada com
@@ -79,18 +95,20 @@ aparece no site sozinho, na próxima vez que alguém visitar a página.
   exemplo) — ela não fica "vinculada" à Du Carmo, é só uma peça
   técnica que permite ao site ler playlists públicas do YouTube.
 
-  PASSO 1 — Criar as playlists no canal da Du Carmo
+  PASSO 1 — Achar o ID do canal da Du Carmo
     1. No YouTube, entre na conta dela (ou crie o canal, se não tiver).
-    2. Vá em "Sua conta" > "YouTube Studio" > "Conteúdo" > "Playlists".
-    3. Crie uma playlist "Aulas Gravadas" e outra "Músicas" (visibilidade
-       Pública — os vídeos dentro dela podem ser "Não listados").
-    4. Sempre que subir um vídeo novo, adicione-o na playlist certa
-       (dá pra fazer isso na hora do upload, em "Playlists").
-    5. Pegue o ID de cada playlist: abra a playlist, olhe a URL do
-       navegador, algo como:
-           https://www.youtube.com/playlist?list=PLAbCdEfGhIjK
-       O ID é a parte depois de "list=" (nesse exemplo: PLAbCdEfGhIjK).
-       Anote os dois IDs (Aulas e Músicas).
+    2. Vá em "Sua conta" > "YouTube Studio" > Configurações (⚙) >
+       Canal > Informações básicas do canal.
+    3. Copie o "ID do canal do YouTube" (começa com "UC...").
+    4. (Ela pode criar as playlists quando quiser — não precisa ter
+       nenhuma pronta ainda para você configurar o site.)
+
+  PASSO 1b — MODO SIMPLES, alternativa (sem "pastas")
+    Se preferir algo mais simples, sem dividir em várias seções, dá
+    pra usar só duas playlists fixas ("Aulas Gravadas" e "Músicas") —
+    nesse caso, em vez do ID do canal, você usa o ID de cada playlist
+    (fica na URL, depois de "list="). Veja os campos
+    "aulasPlaylistId" / "musicasPlaylistId" no passo 3 abaixo.
 
   PASSO 2 — Criar a chave de API gratuita (feito por você, uma vez)
     1. Acesse: https://console.cloud.google.com/
@@ -114,21 +132,29 @@ aparece no site sozinho, na próxima vez que alguém visitar a página.
 
   PASSO 3 — Ligar tudo no site
     1. Abra o arquivo: assets/js/youtube-config.js (Bloco de Notas)
-    2. Preencha os três campos com o que você anotou:
+    2. Preencha (modo recomendado, com "pastas"):
            apiKey: "sua_chave_aqui"
+           channelId: "id_do_canal_aqui"
+       Ou, se preferiu o modo simples do Passo 1b, deixe "channelId"
+       vazio e preencha em vez disso:
            aulasPlaylistId: "id_da_playlist_de_aulas"
            musicasPlaylistId: "id_da_playlist_de_musicas"
     3. Salve o arquivo e publique de novo (veja o passo 3 no topo
        deste guia).
-    4. Abra o site publicado, entre em "Aulas Gravadas" — os vídeos
-       da playlist devem aparecer sozinhos.
+    4. Abra o site publicado, entre em "Aulas Gravadas" — as pastas
+       (playlists) dela devem aparecer sozinhas, cada uma com seus
+       vídeos.
 
   Isso não tem custo: o uso gratuito da API do Google é bem maior do
   que um site pessoal como este jamais vai precisar.
 
-  Enquanto esses campos estiverem vazios (""), o site continua
-  funcionando normalmente com a lista manual (explicada abaixo) ou
-  com a mensagem "Novas aulas em breve".
+  LETRA DA MÚSICA: na página Músicas, o que a Du Carmo colar na
+  "Descrição" de cada vídeo/áudio no YouTube aparece no site como a
+  letra, atrás de um botão "Ver letra" — automático, sem editar nada.
+
+  Enquanto "channelId" (ou os IDs de playlist) estiverem vazios (""),
+  o site continua funcionando normalmente com a lista manual
+  (explicada abaixo) ou com a mensagem "Novas aulas em breve".
 
 
 --------------------------------------------------------------------
@@ -158,10 +184,9 @@ uma a uma, à mão:
 5) COMO ADICIONAR UMA MÚSICA
 --------------------------------------------------------------------
 O mesmo sistema automático do YouTube (item 4 acima) também funciona
-para músicas, usando a playlist "Músicas" e o campo
-"musicasPlaylistId". Se preferir não usar isso, dá pra adicionar à
-mão, com duas formas possíveis:
-Existem duas formas — escolha a que for mais fácil para vocês:
+para músicas — qualquer playlist com "música" no nome vira uma pasta
+na página Músicas sozinha. Se preferir não usar isso, dá pra
+adicionar à mão, com duas formas possíveis:
 
   FORMA A — arquivo de áudio (mp3):
     1. Coloque o arquivo .mp3 dentro de: assets/audio/
@@ -211,9 +236,10 @@ site/
   assets/
     css/style.css     → visual do site (cores, fontes, layout)
     js/               → comportamento do site + arquivos de conteúdo
-       youtube-config.js → EDITAR para ativar a busca automática (item 4)
+       youtube-config.js → EDITAR para ativar as "pastas" automáticas (item 4)
        aulas-data.js     → EDITAR para adicionar aulas manualmente
        musicas-data.js   → EDITAR para adicionar músicas manualmente
+       search-index.js   → o que aparece na busca (não precisa editar)
     img/              → fotos usadas no site
     audio/            → arquivos mp3 das músicas
 

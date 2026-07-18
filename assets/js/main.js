@@ -110,4 +110,95 @@
       if (e.key === "ArrowRight") openAt(index + 1);
     });
   }
+
+  /* ---------- busca do site (fixa no cabeçalho) ---------- */
+  const headerActions = document.querySelector(".header-actions");
+  if (headerActions) {
+    const searchToggle = document.createElement("button");
+    searchToggle.type = "button";
+    searchToggle.className = "icon-btn";
+    searchToggle.id = "searchToggle";
+    searchToggle.setAttribute("aria-label", "Buscar no site");
+    searchToggle.setAttribute("aria-expanded", "false");
+    searchToggle.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>';
+    headerActions.insertBefore(searchToggle, headerActions.firstChild);
+
+    const overlay = document.createElement("div");
+    overlay.className = "search-overlay";
+    overlay.id = "searchOverlay";
+    overlay.hidden = true;
+    overlay.innerHTML = `
+      <div class="search-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+        <input type="text" id="searchInput" placeholder="Buscar aulas, músicas, páginas..." autocomplete="off">
+        <button class="search-close" id="searchClose" type="button" aria-label="Fechar busca">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="search-results" id="searchResults"></div>
+    `;
+    document.body.appendChild(overlay);
+
+    const searchInput = overlay.querySelector("#searchInput");
+    const searchResults = overlay.querySelector("#searchResults");
+    const searchClose = overlay.querySelector("#searchClose");
+    let searchIdx = null;
+
+    function openSearch() {
+      overlay.hidden = false;
+      searchToggle.setAttribute("aria-expanded", "true");
+      document.body.style.overflow = "hidden";
+      if (!searchIdx) searchIdx = typeof buildSearchIndex === "function" ? buildSearchIndex() : [];
+      searchInput.value = "";
+      renderSearchResults("");
+      setTimeout(() => searchInput.focus(), 60);
+    }
+    function closeSearch() {
+      overlay.hidden = true;
+      searchToggle.setAttribute("aria-expanded", "false");
+      document.body.style.overflow = "";
+    }
+    searchToggle.addEventListener("click", () => (overlay.hidden ? openSearch() : closeSearch()));
+    searchClose.addEventListener("click", closeSearch);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeSearch();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !overlay.hidden) closeSearch();
+      const typingEl = document.activeElement && document.activeElement.tagName;
+      if (e.key === "/" && overlay.hidden && typingEl !== "INPUT" && typingEl !== "TEXTAREA") {
+        e.preventDefault();
+        openSearch();
+      }
+    });
+    searchInput.addEventListener("input", () => renderSearchResults(searchInput.value));
+
+    function renderSearchResults(query) {
+      const q = query.trim().toLowerCase();
+      const idx = searchIdx || [];
+      let matches = !q
+        ? idx.filter((i) => i.tipo === "Página")
+        : idx.filter((i) => (i.titulo + " " + i.tipo + " " + i.palavras).toLowerCase().includes(q));
+      matches = matches.slice(0, 8);
+
+      if (!matches.length) {
+        searchResults.innerHTML = '<p class="search-empty">Nada encontrado. Tente outra palavra.</p>';
+        return;
+      }
+      searchResults.innerHTML = matches
+        .map(
+          (m) => `
+        <a class="search-result" href="${m.url}">
+          <span class="search-result-title">${escapeSearchHtml(m.titulo)}</span>
+          <span class="search-result-tag">${escapeSearchHtml(m.tipo)}</span>
+        </a>
+      `
+        )
+        .join("");
+    }
+    function escapeSearchHtml(str) {
+      return String(str).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+  }
 })();
