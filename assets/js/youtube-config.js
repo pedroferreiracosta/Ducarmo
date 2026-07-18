@@ -45,7 +45,7 @@
    botão "Ver letra" — sem precisar editar nada aqui.
    ========================================================================== */
 const YOUTUBE_CONFIG = {
-  apiKey: "",
+  apiKey: "AIzaSyBKYRlkLXAHpfuWr4Z4KdYyRyPkv-A2ZOs",
   channelId: "",
   aulasPlaylistId: "",
   musicasPlaylistId: ""
