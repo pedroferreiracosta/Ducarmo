@@ -1,0 +1,6 @@
+Coloque aqui dentro os arquivos de música em formato .mp3.
+
+Depois, abra o arquivo assets/js/musicas-data.js e adicione um bloco
+para cada música, apontando o campo "arquivo" para o nome exato do
+mp3 que você colocou nesta pasta. As instruções completas estão no
+início daquele arquivo e também no README-DUCARMO.txt.
